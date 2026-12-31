@@ -11,11 +11,11 @@
   <body>
     <div id="unity-container" class="unity-desktop">
       <div id="unity-stage"><div id="unity-frame"><canvas id="unity-canvas" width="2400" height="1080" tabindex="-1"></canvas>
-      <div id="unity-loading-bar">
-        <div id="unity-logo"></div>
-        <div id="unity-progress-bar-empty">
-          <div id="unity-progress-bar-full"></div>
-        </div>
+      <div id="opening" class="wait">
+        <video id="opening-film" src="TemplateData/opening.mp4" poster="TemplateData/opening.jpg" preload="auto" playsinline disablepictureinpicture></video>
+        <div id="opening-tap">按一下開始</div>
+        <button id="opening-skip" type="button"><span>跳過</span></button>
+        <div id="opening-load"><div id="opening-text">載入中</div><div id="opening-track"><div id="opening-bar"></div></div></div>
       </div>
       <div id="unity-warning"> </div>
       </div></div>
@@ -53,19 +53,101 @@
         updateBannerVisibility();
       }
 
+      // Browsers only allow sound after a tap, so the film waits for one while the game downloads behind it.
+      // To change the film, replace TemplateData/opening.mp4. No new build is needed.
+      var opening = (function () {
+        var box = document.getElementById("opening"), film = document.getElementById("opening-film");
+        var tap = document.getElementById("opening-tap"), text = document.getElementById("opening-text");
+        var state = "wait", ready = false;
+        function show(next) { state = next; box.className = next; }
+        function finish() {
+          if (state == "load" || state == "leave") return;
+          show("load");
+          film.pause();
+          if (ready) setTimeout(leave, 400);
+        }
+        function leave() {
+          if (state != "load") return;
+          show("leave");
+          ["keydown", "keyup", "keypress"].forEach(function (one) { window.removeEventListener(one, keys, true); });
+          setTimeout(function () {
+            // Hand the film's memory back.
+            film.removeAttribute("src");
+            film.load();
+            box.remove();
+            canvas.focus();
+          }, 500);
+        }
+        function play() {
+          show("play");
+          var started = film.play();
+          if (started) started.catch(function () { if (state == "play" && !document.hidden) finish(); });
+        }
+        function keys(event) {
+          // The game underneath must not react to these keys.
+          if (event.type == "keydown" && !event.repeat && [" ", "Enter", "Escape"].indexOf(event.key) >= 0) {
+            if (state == "wait") play(); else if (state == "play") finish();
+            event.preventDefault();
+          }
+          event.stopImmediatePropagation();
+        }
+        box.addEventListener("click", function () { if (state == "wait") play(); });
+        document.getElementById("opening-skip").addEventListener("click", function (event) { event.stopPropagation(); finish(); });
+        ["keydown", "keyup", "keypress"].forEach(function (one) { window.addEventListener(one, keys, true); });
+        film.addEventListener("ended", finish);
+        film.addEventListener("error", function () { if (state == "play") finish(); });
+        // Another tab or a phone call: stop, and carry on with a tap.
+        document.addEventListener("visibilitychange", function () {
+          if (document.hidden && state == "play") { film.pause(); tap.textContent = "按一下繼續"; show("wait"); }
+        });
+        return {
+          // Give the film a short head start, so the big game download does not make it stop halfway.
+          first: function (then) {
+            var gone = false;
+            function go() { if (!gone) { gone = true; then(); } }
+            film.addEventListener("canplaythrough", go);
+            film.addEventListener("error", go);
+            setTimeout(go, 2000);
+          },
+          progress: function (part) {
+            document.getElementById("opening-bar").style.width = 100 * part + "%";
+            text.textContent = "載入中 " + Math.floor(100 * part) + "%";
+          },
+          ready: function () {
+            ready = true;
+            document.getElementById("opening-load").style.visibility = "hidden";
+            if (state == "load") leave();
+          },
+          failed: function () { box.remove(); }
+        };
+      })();
+
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/a482aa8f726158189e5501ebaec97a61.loader.js";
+      var loaderUrl = buildUrl + "/ecd2d37a764c50a4a9a93503e25a8e2b.loader.js";
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/f59a4cf33886740e72073bba0adde4e0.data.unityweb",
-        frameworkUrl: buildUrl + "/107a3e5e6bc5c64c29df1810366a29eb.framework.js.unityweb",
-        codeUrl: buildUrl + "/ccdbf50a20062d0ae61a19e73a37f588.wasm.unityweb",
+        dataUrl: buildUrl + "/3abc74473c5336f3820e1c2e7537a272.data.unityweb",
+        frameworkUrl: buildUrl + "/6f852e7a6a22f73e7e8e60376bbaa90f.framework.js.unityweb",
+        codeUrl: buildUrl + "/3a21e240cc1e6babb49c634f3c211bf8.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "ProjectHKER",
         productName: "SmokeBreaker",
         productVersion: "2.0",
         showBanner: unityShowBanner,
       };
+
+      // Filled in by Tools > SmokeBreaker > Build Web (Computer + Phone).
+      // Most phones cannot read computer textures and would unpack them to 4-8 times the memory.
+      var phoneData = "phone-7094ec67f52bdcdfcf9ec02cf75d6b4d.data.unityweb";
+      if (phoneData) {
+        var probe = document.createElement("canvas").getContext("webgl2");
+        if (probe) {
+          if (probe.getExtension("WEBGL_compressed_texture_astc") && !probe.getExtension("WEBGL_compressed_texture_s3tc"))
+            config.dataUrl = buildUrl + "/" + phoneData;
+          var release = probe.getExtension("WEBGL_lose_context");
+          if (release) release.loseContext();
+        }
+      }
 
       // By default, Unity keeps WebGL canvas render target size matched with
       // the DOM size of the canvas element (scaled by window.devicePixelRatio)
@@ -93,15 +175,13 @@
 
       }
 
-      document.querySelector("#unity-loading-bar").style.display = "block";
-
       var script = document.createElement("script");
       script.src = loaderUrl;
       script.onload = () => {
         createUnityInstance(canvas, config, (progress) => {
-          document.querySelector("#unity-progress-bar-full").style.width = 100 * progress + "%";
+          opening.progress(progress);
               }).then((unityInstance) => {
-                document.querySelector("#unity-loading-bar").style.display = "none";
+                opening.ready();
                 document.querySelector("#unity-fullscreen-button").onclick = () => {
                   const container = document.querySelector("#unity-container");
                   const request = container.requestFullscreen || container.webkitRequestFullscreen;
@@ -118,11 +198,12 @@
                 };
 
               }).catch((message) => {
+                opening.failed();
                 alert(message);
               });
             };
 
-      document.body.appendChild(script);
+      opening.first(function () { document.body.appendChild(script); });
 
     </script>
   </body>
