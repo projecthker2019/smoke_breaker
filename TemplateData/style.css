@@ -66,3 +66,20 @@ html, body { margin: 0; background: #000; overflow: hidden; }
 #opening-text { font-size: 1.7em; margin-bottom: .5em; text-shadow: 0 0 .4em #000; }
 #opening-track { height: .7em; border-radius: .35em; background: rgba(255, 255, 255, .25); overflow: hidden; }
 #opening-bar { width: 0; height: 100%; background: #ffd21f; transition: width .2s; }
+
+/* Phones: full screen button on the opening picture, and how to get full screen where the browser cannot do it. */
+#phone-full, #phone-help { display: none; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+#phone-full.on {
+  position: absolute; z-index: 15; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; cursor: pointer;
+  top: calc(env(safe-area-inset-top) + 12px); right: calc(env(safe-area-inset-right) + 12px);
+  font-size: 16px; color: #ffd21f; background: rgba(0, 0, 0, .7); border: 2px solid #ffd21f; border-radius: 8px;
+}
+#phone-help.on { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; overflow: auto; background: rgba(0, 0, 0, .75); }
+#phone-card { box-sizing: border-box; width: min(460px, calc(100vw - 32px)); margin: 8px; padding: 16px 20px; color: #fff; background: #15181d; border: 2px solid #ffd21f; border-radius: 12px; }
+#phone-card h2 { margin: 0 0 10px; font-size: 19px; color: #ffd21f; }
+#phone-card ol { margin: 0; padding: 0; list-style: none; font-size: 16px; line-height: 1.45; }
+#phone-card li { display: flex; align-items: center; gap: 10px; margin: 7px 0; }
+#phone-card li b { flex: none; width: 24px; height: 24px; line-height: 24px; text-align: center; font-size: 14px; color: #111; background: #ffd21f; border-radius: 50%; }
+#phone-card li img { width: 34px; height: 34px; border-radius: 8px; }
+#phone-card svg { flex: none; }
+#phone-card button { display: block; width: 100%; height: 44px; margin-top: 12px; font: inherit; font-size: 17px; color: #111; background: #ffd21f; border: 0; border-radius: 8px; cursor: pointer; }

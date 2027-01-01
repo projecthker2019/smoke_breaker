@@ -4,8 +4,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta charset="utf-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <title>Unity Web Player | SmokeBreaker</title>
-    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <title>SmokeBreaker</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SmokeBreaker">
+    <meta name="theme-color" content="#000000">
+    <link rel="manifest" href="TemplateData/app.json">
+    <link rel="apple-touch-icon" href="TemplateData/app-180.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="TemplateData/app-192.png">
     <link rel="stylesheet" href="TemplateData/style.css">
   </head>
   <body>
@@ -19,6 +26,8 @@
       </div>
       <div id="unity-warning"> </div>
       </div></div>
+      <button id="phone-full" type="button"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg><span>全螢幕</span></button>
+      <div id="phone-help"><div id="phone-card"><h2></h2><ol></ol><button type="button">知道了</button></div></div>
       <div id="unity-footer">
         <div id="unity-logo-title-footer"></div>
         <div id="unity-fullscreen-button"></div>
@@ -132,6 +141,44 @@
         };
       })();
 
+      // Phones: full screen where the browser can do it, otherwise show how to put the game on the home screen.
+      var phoneScreen = (function () {
+        var agent = navigator.userAgent, box = document.getElementById("unity-container");
+        var button = document.getElementById("phone-full"), help = document.getElementById("phone-help");
+        var apple = /iPhone|iPad|iPod/i.test(agent) || (/Mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1);
+        var phone = apple || /Android/i.test(agent);
+        // Pages opened inside these apps have no "add to home screen".
+        var inside = /Instagram|FBAN|FBAV|Barcelona|Threads|Line\/|MicroMessenger|; wv\)/i.test(agent);
+        var installed = navigator.standalone === true || ["fullscreen", "standalone"].some(function (one) { return matchMedia("(display-mode: " + one + ")").matches; });
+        var enter = box.requestFullscreen || box.webkitRequestFullscreen;
+        function full() { return document.fullscreenElement || document.webkitFullscreenElement; }
+        function label() { button.querySelector("span").textContent = full() ? "離開全螢幕" : "全螢幕"; }
+        function explain() {
+          var share = '<svg width="24" height="26" viewBox="0 0 24 26" fill="none" stroke="#4da3ff" stroke-width="2.2"><path d="M8 9H4v14h16V9h-4M12 16V2M7.500 6.500 12 2l4.500 4.500"/></svg>';
+          var steps = inside ? ["按右上角或右下角的選單", "選擇「在瀏覽器開啟」", "開啟後再按一次「全螢幕」"]
+            : apple ? ["按瀏覽器的「分享」按鈕 " + share, "選擇「加入主畫面」", '從主畫面的圖示開啟遊戲 <img src="TemplateData/app-180.png" alt="">']
+            : ["按瀏覽器右上角的選單", "選擇「加入主畫面」或「安裝應用程式」", '從主畫面的圖示開啟遊戲 <img src="TemplateData/app-180.png" alt="">'];
+          help.querySelector("h2").textContent = inside ? "請用瀏覽器開啟遊戲" : "加入主畫面，即可全螢幕遊玩";
+          help.querySelector("ol").innerHTML = steps.map(function (one, i) { return "<li><b>" + (i + 1) + "</b><span>" + one.replace(/ (<.*)$/, "</span>$1<span>") + "</span></li>"; }).join("");
+          help.className = "on";
+        }
+        button.addEventListener("click", function () {
+          if (full()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+          if (!enter || inside) { explain(); return; }
+          try {
+            Promise.resolve(enter.call(box)).then(function () {
+              if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(function () { });
+            }, explain);
+          } catch (e) { explain(); }
+        });
+        help.querySelector("button").addEventListener("click", function () { help.className = ""; });
+        document.addEventListener("fullscreenchange", label);
+        document.addEventListener("webkitfullscreenchange", label);
+        if (phone && !installed) button.className = "on";
+        // The button would cover the game's own buttons, so it goes away with the opening picture.
+        return { done: function () { button.className = ""; } };
+      })();
+
       // Browsers only allow sound after a tap, so the film waits for one while the game downloads behind it.
       // To change the film, replace TemplateData/opening.mp4. No new build is needed.
       var opening = (function () {
@@ -148,6 +195,7 @@
         function leave() {
           if (state != "load") return;
           show("leave");
+          phoneScreen.done();
           smokeMusic.begin();
           ["keydown", "keyup", "keypress"].forEach(function (one) { window.removeEventListener(one, keys, true); });
           setTimeout(function () {
@@ -198,7 +246,7 @@
             document.getElementById("opening-load").style.visibility = "hidden";
             if (state == "load") leave();
           },
-          failed: function () { box.remove(); smokeMusic.begin(); }
+          failed: function () { phoneScreen.done(); box.remove(); smokeMusic.begin(); }
         };
       })();
 
