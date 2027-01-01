@@ -83,3 +83,10 @@ html, body { margin: 0; background: #000; overflow: hidden; }
 #phone-card li img { width: 34px; height: 34px; border-radius: 8px; }
 #phone-card svg { flex: none; }
 #phone-card button { display: block; width: 100%; height: 44px; margin-top: 12px; font: inherit; font-size: 17px; color: #111; background: #ffd21f; border: 0; border-radius: 8px; cursor: pointer; }
+
+/* iPhone: a long press or two thumbs must not turn into text selection, a magnifier or a zoom, which would cut off the finger on the joystick. */
+html, body, #unity-container, #unity-canvas {
+  touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+#phone-help { touch-action: pan-y; }
