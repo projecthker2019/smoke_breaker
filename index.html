@@ -53,6 +53,85 @@
         updateBannerVisibility();
       }
 
+      // Background music. The game says which track, the page fetches it when it is first needed.
+      // Every file ends with a copy of its beginning, so the loop [from, from + round] has no gap.
+      var smokeMusic = (function () {
+        var tracks = { home: [0.5, 90], ready: [0.5, 90], battle: [0.5, 120], boss: [2.5, 120] };
+        var context = null, open = false, wanted = "", current = "", level = 0, source = null, gain = null, fetched = {};
+        function file(track) { return "TemplateData/bgm/" + track + ".mp3"; }
+        function unlock() {
+          var Audio = window.AudioContext || window.webkitAudioContext;
+          if (!Audio) return;
+          if (!context) {
+            // Phones: a lower rate takes a third less memory.
+            var phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1);
+            try { context = phone ? new Audio({ sampleRate: 32000 }) : new Audio(); }
+            catch (e) { context = new Audio(); }
+            update();
+          }
+          if (context.state != "running" && !document.hidden) context.resume();
+        }
+        function fadeOut() {
+          if (!source) return;
+          var old = source, last = gain;
+          source = gain = null;
+          last.gain.cancelScheduledValues(context.currentTime);
+          last.gain.setTargetAtTime(0, context.currentTime, 0.25);
+          old.stop(context.currentTime + 1.5);
+          old.onended = function () { old.disconnect(); last.disconnect(); };
+        }
+        function update() {
+          if (!open || !context || wanted == current) return;
+          var track = current = wanted;
+          fadeOut();
+          if (!tracks[track]) return;
+          fetch(file(track)).then(function (answer) {
+            if (!answer.ok) throw new Error(answer.status);
+            return answer.arrayBuffer();
+          }).then(function (bytes) {
+            if (current != track) return null;
+            return new Promise(function (done, failed) { context.decodeAudioData(bytes, done, failed); });
+          }).then(function (sound) {
+            if (!sound || current != track) return;
+            source = context.createBufferSource();
+            gain = context.createGain();
+            source.buffer = sound;
+            source.loop = true;
+            source.loopStart = tracks[track][0];
+            source.loopEnd = tracks[track][0] + tracks[track][1];
+            gain.gain.setValueAtTime(0, context.currentTime);
+            gain.gain.setTargetAtTime(level, context.currentTime, 0.25);
+            source.connect(gain);
+            gain.connect(context.destination);
+            source.start();
+          }).catch(function (problem) {
+            console.warn("[Music] " + track + ": " + problem);
+            // Ask again after a while, so a short network problem does not leave the game silent.
+            setTimeout(function () { if (current == track && !source) { current = ""; update(); } }, 8000);
+          });
+        }
+        ["pointerdown", "touchend", "keydown"].forEach(function (one) { window.addEventListener(one, unlock, true); });
+        document.addEventListener("visibilitychange", function () {
+          if (!context) return;
+          if (document.hidden) context.suspend(); else context.resume();
+        });
+        return {
+          // Not before the opening film is over.
+          begin: function () { open = true; update(); },
+          play: function (track, loud, soon) {
+            wanted = track;
+            level = loud;
+            if (gain) gain.gain.setTargetAtTime(level, context.currentTime, 0.1);
+            update();
+            if (tracks[soon] && !fetched[soon]) {
+              fetched[soon] = true;
+              setTimeout(function () { fetch(file(soon)).then(function (a) { return a.arrayBuffer(); }).catch(function () { }); }, 6000);
+            }
+          },
+          state: function () { return [open, current, !!source, context && context.state, level, context && context.sampleRate]; }
+        };
+      })();
+
       // Browsers only allow sound after a tap, so the film waits for one while the game downloads behind it.
       // To change the film, replace TemplateData/opening.mp4. No new build is needed.
       var opening = (function () {
@@ -69,6 +148,7 @@
         function leave() {
           if (state != "load") return;
           show("leave");
+          smokeMusic.begin();
           ["keydown", "keyup", "keypress"].forEach(function (one) { window.removeEventListener(one, keys, true); });
           setTimeout(function () {
             // Hand the film's memory back.
@@ -118,17 +198,17 @@
             document.getElementById("opening-load").style.visibility = "hidden";
             if (state == "load") leave();
           },
-          failed: function () { box.remove(); }
+          failed: function () { box.remove(); smokeMusic.begin(); }
         };
       })();
 
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/ecd2d37a764c50a4a9a93503e25a8e2b.loader.js";
+      var loaderUrl = buildUrl + "/a492631e8416a11918493d3965720801.loader.js";
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/3abc74473c5336f3820e1c2e7537a272.data.unityweb",
-        frameworkUrl: buildUrl + "/6f852e7a6a22f73e7e8e60376bbaa90f.framework.js.unityweb",
-        codeUrl: buildUrl + "/3a21e240cc1e6babb49c634f3c211bf8.wasm.unityweb",
+        dataUrl: buildUrl + "/53e5bcc1e70325b4d8fbf8b9158813b0.data.unityweb",
+        frameworkUrl: buildUrl + "/1a70e93ef1518eac086ae2f5ef79e040.framework.js.unityweb",
+        codeUrl: buildUrl + "/40d5981bb2c1bd8d450c1d183bd382a7.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "ProjectHKER",
         productName: "SmokeBreaker",
@@ -138,7 +218,7 @@
 
       // Filled in by Tools > SmokeBreaker > Build Web (Computer + Phone).
       // Most phones cannot read computer textures and would unpack them to 4-8 times the memory.
-      var phoneData = "phone-7094ec67f52bdcdfcf9ec02cf75d6b4d.data.unityweb";
+      var phoneData = "phone-6db9a5ea9c9ad60674b2729eba685d44.data.unityweb";
       if (phoneData) {
         var probe = document.createElement("canvas").getContext("webgl2");
         if (probe) {
